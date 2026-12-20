@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build and install Butterchurn+ into the local Cider 4 (macOS) plugins directory.
 set -eu
-PLUGINS="$HOME/Library/Application Support/sh.cider.genten/plugins"
+PLUGINS="$HOME/Library/Application Support/cider/plugins"
 TARGET="$PLUGINS/com.joelmgallant.butterchurn"
 cd "$(dirname "$0")/.."
 yarn build
