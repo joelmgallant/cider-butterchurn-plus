@@ -47,3 +47,11 @@ export function parseIntent(text: string): HeadsetIntent | null {
 export function presetMessage(name: string, blend: number, preset: object): string {
   return JSON.stringify({ type: "preset", name, blend, preset });
 }
+
+/**
+ * The playing track changed. Deliberately bare: the headset only needs the moment, and
+ * decides for itself what to do with it.
+ */
+export function trackMessage(): string {
+  return JSON.stringify({ type: "track" });
+}

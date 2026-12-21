@@ -6,6 +6,7 @@ import {
   parseIntent,
   presetMessage,
   sourceUrl,
+  trackMessage,
 } from "../src/core/headsetProtocol";
 
 function filled(value: number): Uint8Array {
@@ -47,6 +48,12 @@ describe("presetMessage", () => {
       blend: 2.7,
       preset: { baseVals: { zoom: 1 } },
     });
+  });
+});
+
+describe("trackMessage", () => {
+  it("is exactly the bare track event, with no other fields", () => {
+    expect(trackMessage()).toBe('{"type":"track"}');
   });
 });
 
