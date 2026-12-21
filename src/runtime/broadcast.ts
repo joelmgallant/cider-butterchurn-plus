@@ -5,6 +5,7 @@ import {
   parseIntent,
   presetMessage,
   sourceUrl,
+  trackMessage,
   type HeadsetIntent,
 } from "../core/headsetProtocol";
 
@@ -27,6 +28,8 @@ export interface BroadcastOptions {
 export interface Broadcast {
   /** Tell the headset the visualizer loaded a preset. */
   preset(preset: BroadcastPreset, blendSeconds: number): void;
+  /** Tell the headset the playing track changed. */
+  track(): void;
   dispose(): void;
 }
 
@@ -39,8 +42,8 @@ function createAnalyser(context: AudioContext): AnalyserNode {
 
 /**
  * Feeds a Butterchurn Dome relay on this Mac: the same three time-domain windows Butterchurn
- * samples for itself, about 60 times a second, plus every preset load. Reconnects for as long
- * as it runs, so the relay can start after Cider.
+ * samples for itself, about 60 times a second, plus every preset load and track change.
+ * Reconnects for as long as it runs, so the relay can start after Cider.
  */
 export function startBroadcast(context: AudioContext, source: AudioNode, options: BroadcastOptions): Broadcast {
   const mono = createAnalyser(context);
@@ -67,6 +70,12 @@ export function startBroadcast(context: AudioContext, source: AudioNode, options
 
   function sendPreset({ name, preset }: BroadcastPreset, blendSeconds: number) {
     if (isOpen()) socket!.send(presetMessage(name, blendSeconds, preset));
+  }
+
+  // Like a preset, a track change that happens while the relay is away is dropped, not queued:
+  // it marks a moment, and a late one would change the headset's scene mid-song.
+  function sendTrack() {
+    if (isOpen()) socket!.send(trackMessage());
   }
 
   function connect() {
@@ -97,6 +106,7 @@ export function startBroadcast(context: AudioContext, source: AudioNode, options
 
   return {
     preset: sendPreset,
+    track: sendTrack,
     dispose() {
       disposed = true;
       clearInterval(frameTimer);
