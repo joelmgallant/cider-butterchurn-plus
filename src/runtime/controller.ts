@@ -2,8 +2,10 @@ import { AppleMusic, useCiderAudio } from "@ciderapp/pluginkit";
 import { currentPreset, decide, initialState, type CyclerState, type Intent } from "../core/cycler";
 import type { HotkeyAction } from "../core/hotkeys";
 import { trackKey } from "../core/trackKey";
+import { watch } from "vue";
+import { startBroadcast, type Broadcast, type BroadcastPreset } from "./broadcast";
 import { openConfig } from "./configModal";
-import { createEngine } from "./engine";
+import { createEngine, presetByName } from "./engine";
 import { createHud } from "./hud";
 import { createPresetSession } from "./presetSession";
 import { settings, toggleInList } from "./settingsStore";
@@ -19,6 +21,12 @@ const session = createPresetSession((message) => hud.toast(message));
 let cycler: CyclerState = initialState(settings.selected, Date.now());
 let disposers: Dispose[] = [];
 let waitingForAudio = false;
+let broadcast: Broadcast | null = null;
+
+function broadcastPreset(name: string | undefined): BroadcastPreset | null {
+  const preset = name ? presetByName(name) : undefined;
+  return name && preset ? { name, preset } : null;
+}
 
 function readNowPlayingKey(): string | null {
   try {
@@ -33,8 +41,10 @@ function describe(name: string): string {
   return `${marks}${marks ? " " : ""}${name}`;
 }
 
-function afterLoad(name: string) {
+function afterLoad(name: string, blend: number) {
   settings.selected = name;
+  const loaded = broadcastPreset(name);
+  if (loaded) broadcast?.preset(loaded, blend);
   if (settings.showHud) hud.presetName(describe(name));
   const next = session.queueNext(cycler.history.slice(0, cycler.cursor + 1));
   if (next) engine.prewarm(next);
@@ -53,11 +63,24 @@ function dispatch(intent: Intent, depth = 0) {
   const { name, blend } = decision.load;
   try {
     engine.load(name, blend);
-    afterLoad(name);
+    afterLoad(name, blend);
   } catch (error) {
     session.recordFailure(name, error);
     if (depth < MAX_CHAINED_FAILURES) dispatch({ type: "failed" }, depth + 1);
   }
+}
+
+/** Headset requests go through the cycler like any other trigger. */
+function startHeadsetBroadcast(context: AudioContext, source: AudioNode) {
+  broadcast = startBroadcast(context, source, {
+    currentPreset: () => broadcastPreset(currentPreset(cycler)),
+    onIntent: (intent) => dispatch({ type: intent }),
+  });
+}
+
+function stopHeadsetBroadcast() {
+  broadcast?.dispose();
+  broadcast = null;
 }
 
 function helpStateLine(): string {
@@ -150,12 +173,13 @@ export function start() {
   cycler = initialState(settings.selected, Date.now());
   try {
     engine.load(settings.selected, 0);
-    afterLoad(settings.selected);
+    afterLoad(settings.selected, 0);
   } catch (error) {
     session.recordFailure(settings.selected, error);
     dispatch({ type: "failed" });
   }
   startTriggers(context, source);
+  if (settings.broadcastToHeadset) startHeadsetBroadcast(context, source);
   if (!settings.noticeSeen) {
     hud.toast("Press ? for hotkeys · right-click for settings");
     settings.noticeSeen = true;
@@ -165,6 +189,7 @@ export function start() {
 export function stop() {
   disposers.forEach((dispose) => dispose());
   disposers = [];
+  stopHeadsetBroadcast();
   engine.stop();
   hud.unmount();
   setRunningIndicator(false);
@@ -184,6 +209,17 @@ export function select(name: string) {
 export function applyRenderScale() {
   engine.resize();
 }
+
+// The setting takes effect straight away when the visualizer is already running.
+watch(
+  () => settings.broadcastToHeadset,
+  (enabled) => {
+    const { context, source } = audio;
+    if (!engine.isRunning() || !context || !source) return;
+    if (enabled && !broadcast) startHeadsetBroadcast(context, source);
+    else if (!enabled) stopHeadsetBroadcast();
+  },
+);
 
 engine.canvas.addEventListener("dblclick", openConfig);
 engine.canvas.addEventListener("contextmenu", (event) => {

@@ -15,6 +15,11 @@ type Visualizer = {
 const presets: Record<string, unknown> = importedPresets.getPresets();
 export const presetNames: readonly string[] = Object.keys(presets);
 
+/** The preset data itself, for sending to a headset. */
+export function presetByName(name: string): object | undefined {
+  return presets[name] as object | undefined;
+}
+
 /**
  * Owns the canvas and the butterchurn instance. Uses Cider's AudioContext only.
  * pixelRatio is fixed at 1: butterchurn draws its output at width x height regardless,
