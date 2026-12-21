@@ -23,6 +23,8 @@ export interface HeadsetBroadcast {
   /** Call when the visualizer stops. */
   stop(): void;
   presetLoaded(name: string, blendSeconds: number): void;
+  /** Call on every track change, whatever the plugin itself does about it. */
+  trackChanged(): void;
 }
 
 function broadcastPreset(name: string | undefined): BroadcastPreset | null {
@@ -68,6 +70,9 @@ export function createHeadsetBroadcast(options: HeadsetBroadcastOptions): Headse
     presetLoaded(name, blendSeconds) {
       const loaded = broadcastPreset(name);
       if (loaded) broadcast?.preset(loaded, blendSeconds);
+    },
+    trackChanged() {
+      broadcast?.track();
     },
   };
 }

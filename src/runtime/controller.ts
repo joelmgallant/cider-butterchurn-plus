@@ -121,6 +121,8 @@ function startTriggers(context: AudioContext, source: AudioNode) {
       if (settings.autoCycle) dispatch({ type: "auto", source: "timer" });
     }),
     startSongWatcher(readNowPlayingKey, () => {
+      // The headset hears about every new track; onSongChange only governs our own preset.
+      headset.trackChanged();
       if (settings.onSongChange) dispatch({ type: "auto", source: "song" });
     }),
     startBeatWatcher(
