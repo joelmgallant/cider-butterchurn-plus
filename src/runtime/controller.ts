@@ -4,6 +4,7 @@ import type { HotkeyAction } from "../core/hotkeys";
 import { trackKey } from "../core/trackKey";
 import { openConfig } from "./configModal";
 import { createEngine } from "./engine";
+import { createHeadsetBroadcast } from "./headsetBroadcast";
 import { createHud } from "./hud";
 import { createPresetSession } from "./presetSession";
 import { settings, toggleInList } from "./settingsStore";
@@ -19,6 +20,15 @@ const session = createPresetSession((message) => hud.toast(message));
 let cycler: CyclerState = initialState(settings.selected, Date.now());
 let disposers: Dispose[] = [];
 let waitingForAudio = false;
+/** Headset requests go through the cycler like any other trigger. */
+const headset = createHeadsetBroadcast({
+  runningAudio() {
+    const { context, source } = audio;
+    return engine.isRunning() && context && source ? { context, source } : null;
+  },
+  currentPresetName: () => currentPreset(cycler),
+  onIntent: (intent) => dispatch({ type: intent }),
+});
 
 function readNowPlayingKey(): string | null {
   try {
@@ -33,8 +43,9 @@ function describe(name: string): string {
   return `${marks}${marks ? " " : ""}${name}`;
 }
 
-function afterLoad(name: string) {
+function afterLoad(name: string, blend: number) {
   settings.selected = name;
+  headset.presetLoaded(name, blend);
   if (settings.showHud) hud.presetName(describe(name));
   const next = session.queueNext(cycler.history.slice(0, cycler.cursor + 1));
   if (next) engine.prewarm(next);
@@ -53,7 +64,7 @@ function dispatch(intent: Intent, depth = 0) {
   const { name, blend } = decision.load;
   try {
     engine.load(name, blend);
-    afterLoad(name);
+    afterLoad(name, blend);
   } catch (error) {
     session.recordFailure(name, error);
     if (depth < MAX_CHAINED_FAILURES) dispatch({ type: "failed" }, depth + 1);
@@ -110,6 +121,8 @@ function startTriggers(context: AudioContext, source: AudioNode) {
       if (settings.autoCycle) dispatch({ type: "auto", source: "timer" });
     }),
     startSongWatcher(readNowPlayingKey, () => {
+      // The headset hears about every new track; onSongChange only governs our own preset.
+      headset.trackChanged();
       if (settings.onSongChange) dispatch({ type: "auto", source: "song" });
     }),
     startBeatWatcher(
@@ -150,12 +163,13 @@ export function start() {
   cycler = initialState(settings.selected, Date.now());
   try {
     engine.load(settings.selected, 0);
-    afterLoad(settings.selected);
+    afterLoad(settings.selected, 0);
   } catch (error) {
     session.recordFailure(settings.selected, error);
     dispatch({ type: "failed" });
   }
   startTriggers(context, source);
+  headset.start({ context, source });
   if (!settings.noticeSeen) {
     hud.toast("Press ? for hotkeys · right-click for settings");
     settings.noticeSeen = true;
@@ -165,6 +179,7 @@ export function start() {
 export function stop() {
   disposers.forEach((dispose) => dispose());
   disposers = [];
+  headset.stop();
   engine.stop();
   hud.unmount();
   setRunningIndicator(false);

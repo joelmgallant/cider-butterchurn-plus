@@ -86,6 +86,10 @@ function unblock(name: string) {
     <input v-model.number="settings.renderScale" type="number" class="full-width" min="0.25" max="2" step="0.25" />
     <div class="muted">1 = window resolution. 2 = Retina-native (heavier on the GPU).</div>
 
+    <div class="shelf-title">Headset</div>
+    <label><input v-model="settings.broadcastToHeadset" type="checkbox" /> Broadcast to headset</label>
+    <div class="muted">Sends audio and preset changes to a Butterchurn Dome relay on this Mac while the visualizer runs.</div>
+
     <div class="muted q-mt-sm">Press <kbd>?</kbd> while the visualizer is showing for hotkeys.</div>
 
     <div class="row flex-gap-2 q-mt-sm">
