@@ -112,8 +112,13 @@ export function startBroadcast(context: AudioContext, source: AudioNode, options
       clearInterval(frameTimer);
       clearTimeout(retryTimer);
       socket?.close();
-      source.disconnect(mono);
-      source.disconnect(splitter);
+      try {
+        source.disconnect(mono);
+        source.disconnect(splitter);
+      } catch {
+        // already disconnected: Cider may rebuild its audio chain under us, and a throw here
+        // would stop the visualizer from shutting down
+      }
     },
   };
 }
