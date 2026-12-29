@@ -13,6 +13,8 @@ export interface Settings {
   favoritesOnly: boolean;
   showHud: boolean;
   noticeSeen: boolean;
+  /** Feed a Butterchurn Dome relay on this Mac while the visualizer runs. */
+  broadcastToHeadset: boolean;
 }
 
 export const SETTINGS_KEY = "bcplus-settings";
@@ -31,6 +33,7 @@ export const DEFAULTS: Readonly<Settings> = Object.freeze({
   favoritesOnly: false,
   showHud: true,
   noticeSeen: false,
+  broadcastToHeadset: false,
 });
 
 const SENSITIVITIES: readonly Sensitivity[] = ["low", "medium", "high"];
@@ -78,6 +81,7 @@ export function parseSettings(raw: unknown): Settings {
     favoritesOnly: readBoolean(raw.favoritesOnly, DEFAULTS.favoritesOnly),
     showHud: readBoolean(raw.showHud, DEFAULTS.showHud),
     noticeSeen: readBoolean(raw.noticeSeen, DEFAULTS.noticeSeen),
+    broadcastToHeadset: readBoolean(raw.broadcastToHeadset, DEFAULTS.broadcastToHeadset),
   };
 }
 

@@ -52,6 +52,12 @@ describe("parseSettings", () => {
     expect(parseSettings({ renderScale: 7 }).renderScale).toBe(2);
   });
 
+  it("keeps headset broadcasting off unless it was switched on", () => {
+    expect(DEFAULTS.broadcastToHeadset).toBe(false);
+    expect(parseSettings({ broadcastToHeadset: true }).broadcastToHeadset).toBe(true);
+    expect(parseSettings({ broadcastToHeadset: "yes" }).broadcastToHeadset).toBe(false);
+  });
+
   it("dedupes string lists", () => {
     expect(parseSettings({ blocklist: ["X", "X", "Y"] }).blocklist).toEqual(["X", "Y"]);
   });
